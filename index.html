@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8">
+<title>Togblik</title>
+<meta name="claude:search" content="Togblik: testværktøj på dansk til at sammensætte et tog af tegnede tog- og vogntyper (IC3, IR4, IC4, Vectron, dobbeltdækker, Talgo) og beregne togvægt, bremsevægt, bremseprocent og længde ud fra egne indtastede værdier. Tegnet togstamme på et spor øverst, materielbibliotek og detaljer nedenunder. Oprangering, train consist builder, brake percentage calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="ikon-180.png"><link rel="icon" href="ikon-180.png"><meta name="apple-mobile-web-app-title" content="Togblik"><meta name="theme-color" content="#ffffff">
+<style>
+:root{color-scheme:light;--ink:#142e45;--teal:#006b68;--line:#c9d3da;--red:#c62a1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.wrap{max-width:1240px;margin:auto;padding-inline:18px}
+h1,h2{margin:0;line-height:1.1}h1{font-size:28px}h2{font-size:22px}p{margin:12px 0}
+small{font-size:13px}label{font-size:14px;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,input,select,textarea{border:1px solid var(--line);font:inherit;border-radius:10px;padding:10px 14px;background:#fff;color:inherit;min-height:46px;max-width:100%;touch-action:manipulation}
+button{cursor:pointer;font-weight:600}button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+:focus-visible{outline:3px solid #1a8fd1;outline-offset:2px}
+label>input,label>select,label>textarea{display:block;width:100%;margin-top:5px;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.warn{background:#ffedc7;color:#703200;padding:10px 12px;border-radius:9px}
+.top{padding-block:14px;justify-content:space-between}
+.notice{background:#ffedc7;color:#703200;padding:9px 0;font-size:14px}
+svg.t{display:block;pointer-events:none}
+.crop{display:block;overflow:hidden}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<header class="wrap row top"><h1>Togblik</h1><div class="row"><button onclick="saved()">Oprangeringer</button><button onclick="settings()">Indstillinger</button><button onclick="report()">Rapport</button><claude-share></claude-share></div></header>
+<div class="notice"><div class="wrap"><b>Testversion 0.6. Må ikke bruges i drift.</b> Hastighed og kompatibilitet er ikke kontrolleret. <span id="offline"></span></div></div>
+<style>
+.scene{background:#cfe6f2;overflow:hidden}
+.scene .row{padding-top:14px;justify-content:space-between}
+#rail{display:flex;align-items:flex-end;overflow-x:auto;padding:22px 18px 0;min-height:180px;-webkit-overflow-scrolling:touch;
+ background:linear-gradient(#0000 112px,#5b5049 112px,#5b5049 117px,#a39a90 117px,#a39a90 127px,#fff 127px)}
+#rail:before,#rail:after{content:'';margin:auto}
+#rail button{flex:none;border:0;border-radius:0;background:none;padding:0;align-self:flex-start;text-align:left}
+#rail svg{height:92px;width:auto;max-width:none}
+#rail .last svg.flip{transform:scaleX(-1)}
+#rail .cap{display:block;position:sticky;left:4px;width:max-content;min-width:150px;margin:17px 4px 10px;padding:5px 10px;border-radius:8px;font-size:14px;line-height:1.25;border:2px solid transparent}
+#rail .cap small{display:block;font-weight:400}
+#rail .sel .cap{background:var(--teal);color:#fff}
+#rail .off .cap{border-color:var(--red)}#rail .off .cap small{color:var(--red);font-weight:700}
+#rail .sel.off .cap small{color:#fff}
+#rail p{margin:26px auto 0;align-self:flex-start;font-weight:600}
+#stats{background:#102e48;color:#fff}
+#stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding-top:14px;padding-bottom:14px}
+#stats strong{display:block;font-size:26px;line-height:1.2;white-space:nowrap}
+@media(max-width:600px){#stats .wrap{grid-template-columns:1fr 1fr}}
+</style>
+<section class="scene"><div class="wrap row"><b id="count"></b><div class="row"><button onclick="saveTrain()">Gem som…</button><button onclick="clearTrain()">Ryd</button></div></div><div id="rail"></div></section>
+<section id="stats"></section>
+<style>
+main{display:grid;grid-template-columns:minmax(250px,36%) minmax(0,1fr);gap:28px;padding-top:20px;padding-bottom:20px}
+#search{width:100%;margin:8px 0}
+#list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 2px}
+#list .name{display:flex;justify-content:space-between;margin-bottom:6px}#list button i{font-style:normal;color:var(--teal);font-size:22px;line-height:1}
+#list svg{height:66px;width:auto}
+#list .crop,.types .crop{-webkit-mask:linear-gradient(90deg,#000 88%,#0000);mask:linear-gradient(90deg,#000 88%,#0000)}
+#detail .crop{overflow-x:auto;margin:14px 0;-webkit-overflow-scrolling:touch}#detail svg{height:136px;width:auto}
+#detail .grid{margin:14px 0}
+@media(min-width:681px){#detail{position:sticky;top:12px;align-self:start}}
+@media(max-width:680px){main{display:flex;flex-direction:column-reverse}}
+footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:24px;flex-wrap:wrap}
+#modal{position:fixed;inset:0;background:#102e48aa;display:none;overflow:auto;padding:20px 12px;z-index:9}
+#modal.open{display:block}#box{background:#fff;border-radius:16px;padding:18px;max-width:760px;margin:auto}
+#box>.row{justify-content:space-between;flex-wrap:nowrap;margin-bottom:14px}
+#box .types{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+#box .types button{text-align:left}#box .types svg{height:52px;width:auto;margin-bottom:6px}
+#box a{color:var(--teal);overflow-wrap:anywhere}
+pre{white-space:pre-wrap;font:15px/1.5 system-ui;background:#f3f5f6;padding:12px;border-radius:9px;overflow-wrap:anywhere}
+.save{display:flex;gap:8px;margin-bottom:8px}.save button:first-child{flex:1;text-align:left}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main class="wrap"><section><h2>Tilføj materiel</h2><input id="search" aria-label="Søg i materielbibliotek" placeholder="Søg i materielbibliotek" oninput="catalog()"><div id="list"></div></section><section id="detail"></section></main>
+<footer class="wrap"><small>Tegningerne viser typen, ikke den enkelte enhed. Proportionerne følger de rigtige tog.</small><div class="row"><button onclick="home()">Læg på hjemmeskærmen</button><button onclick="credits()">Om tegningerne</button></div></footer>
+<div id="modal" role="dialog" aria-modal="true"><div id="box"></div></div>
+
+<script>
+/* ---------- Tegninger: 20 enheder = 1 meter, skinneoverkant ved y=112. Mål og vinduesdeling følger de rigtige køretøjer ---------- */
+const INK='#17222c',GL='#7fa9bf',DK='#26323c',GD='#5f7f91'
+const R=(x,y,w,h,f,r=0,s='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${s}/>`
+const P=(p,f,s='')=>`<path d="${p}" fill="${f}" ${s}/>`
+const L=(p,c=INK,w=1.5)=>`<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+const O=`stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"`,o1=`stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"`
+const wheel=(x,r=9)=>`<circle cx="${x}" cy="${112-r}" r="${r}" fill="#69747c" ${o1}/><circle cx="${x}" cy="${112-r}" r="${r*.6}" fill="#aab3b9"/><circle cx="${x}" cy="${112-r}" r="2" fill="${INK}"/>`
+/* bogie: aksler ±d fra midten, ramme, fjedre */
+const bogie=(x,d=25,r=9)=>wheel(x-d,r)+wheel(x+d,r)+P(`M${x-d-11} 97H${x-d+9}L${x-d+15} 101H${x+d-15}L${x+d-9} 97H${x+d+11}V101H${x+d-6}L${x+d-12} 106H${x-d+12}L${x-d+6} 101H${x-d-11}Z`,'#39434b',o1)+L(`M${x-4} 95v7M${x} 95v7M${x+4} 95v7`,'#aab3b9',2)
+const win=(x,y,w,h,r=3,f=GL)=>R(x,y,w,h,f,r,o1)+P(`M${x+w*.55} ${y+1.5}h${w*.22}L${x+w*.42} ${y+h-1.5}h${-w*.22}z`,'#fff','opacity=".4"')
+const lamp=(x,y,f='#fff3b0',r=2.2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${INK}" stroke-width=".8"/>`
+let clipN=0
+const clip=(p,c)=>{const id='c'+(++clipN);return `<clipPath id="${id}"><path d="${p}"/></clipPath><g clip-path="url(#${id})">${c}</g>${P(p,'none',O)}`}
+const each=(n,f)=>Array.from({length:n},(_,k)=>f(k)).join('')
+const box=(x,w,t,b,r=6)=>`M${x} ${t+r}Q${x} ${t} ${x+r} ${t}H${x+w-r}Q${x+w} ${t} ${x+w} ${t+r}V${b}H${x}Z`
+const under=(l,rr,b,cs,t=95.5)=>`V${b}`.replace('V'+b,cs.some(c=>c+46>rr)?'V'+t:'V'+b)+[...cs].sort((a,b)=>b-a).map(c=>(c+46>rr?'':`H${c+46}L${c+40} ${t}`)+(c-46<l?`H${l}`:`H${c-40}L${c-46} ${b}`)).join('')+(cs.some(c=>c-46<l)?'':`H${l}`)+'Z'
+const mirror=(W,s)=>`<g transform="translate(${W} 0) scale(-1 1)">${s}</g>`
+const buffer=(x,s)=>R(s>0?x:x-8,88,8,5,DK)+R(s>0?x+7:x-10,84,3.5,13,DK,1.5,o1)
+const bellow=(x,t,b,w=8)=>R(x-w/2,t,w,b-t,'#20282e',2,o1)+L(`M${x-1.5} ${t+3}V${b-3}M${x+1.5} ${t+3}V${b-3}`,'#56626b',1)
+const panto=x=>R(x-24,30,48,3.5,DK,1)+R(x-16,26,4,5,'#8a5a44')+R(x+12,26,4,5,'#8a5a44')+L(`M${x+14} 27L${x-18} 17L${x+10} 5`,INK,2.4)+L(`M${x+8} 27L${x-16} 18`,INK,1.1)+L(`M${x-4} 5q2 -2 4 -2H${x+20}q3 0 4 2`,INK,2.4)
+
+/* IC3 (58,8 m, 3 vogne) og IR4 (76,5 m, 4 vogne): lav, rillet aluminiumskasse og sort gummifront */
+function gummi(cars,cw,ir4){
+ const W=cars*cw+12,red='#d8222a';let s=''
+ const bg=each(cars+1,c=>bogie(c==0?92:c==cars?W-92:6+c*cw,26))
+ for(let c=0;c<cars;c++){
+  const x=6+c*cw,e=x+cw,first=!c,last=c==cars-1
+  const dl=ir4?(c==1||c==3):last,dr=ir4?(c==0||c==2):first
+  let g=R(x,30,cw,80,red)+R(x,30,cw,8.5,ir4?'#aab4ba':'#4d575f')+R(x,54,cw,22,'#20272d')
+   +[42,45.5,49,52,80,83.5,87,90.5].map(y=>L(`M${x} ${y}h${cw}`,'#a3151b',.8)).join('')+R(x,94,cw,12,'#50575d')+L(`M${x} 100h${cw}`,'#3a4147',.8)
+  const lw=ir4?14:11,door=dx=>[0,1].map(k=>R(dx+k*(lw+.6),51,lw,47,'#d3d2cc',3.5,o1)+R(dx+k*(lw+.6)+3,55,lw-6,20,GD,(lw-6)/2,o1)).join('')
+  let a=x+(first?76:14),b=e-(last?76:14)
+  if(dl){g+=win(x+9,57,14,15,5)+door(x+29);a=x+29+2*lw+10}
+  if(dr){g+=win(e-23,57,14,15,5)+door(e-30-2*lw);b=e-30-2*lw-9}
+  const n=Math.round((b-a)/36),st=(b-a)/n
+  g+=each(n,k=>win(+(a+k*st+3).toFixed(1),57,+(st-(k%2?4.5:8)).toFixed(1),15,ir4?5:3))
+  if(first||last){const m=first?q=>q:q=>W-q,ww=(q,w)=>first?q:W-q-w
+   g+=R(ww(50,17),50,17,44,red,2.5,o1)+win(ww(53.5,10),55,10,18,2.5)+L(`M${m(46.5)} 62v26M${m(70.5)} 62v26`,'#e9ecee',1.7)}
+  const l=first?x+32:x,q=last?e-32:e
+  s+=clip(`M${l} 39Q${l} 34 ${l+5} 34H${q-5}Q${q} 34 ${q} 39`+under(l,q,105,[first?92:x,last?W-92:e]),g)
+  if(!first)s+=bellow(x,36,96,8)
+ }
+ const front=P('M18 98H42V108H27Q20 107 17 100Z','#20262b',o1)
+  +P('M42 32.5H22Q8 34 6 48Q4 66 5 88Q6 98 16 100H42Q37 96 37 88V44Q37 36 42 32.5Z','#1d2328',O)
+  +L('M14 42Q10.5 48 10 64V86','#56626b',2.6)+L('M31 39Q29 42 29 50V90','#0c1013',1.6)+R(0,91,7,6,DK,1.5,o1)+lamp(7.5,80)
+ s+=bg+front+mirror(W,front)
+ if(ir4)s+=panto(6+cw+44)+R(6+cw+90,29,70,5,'#6d777f',2,o1)+R(6+2*cw+60,29,90,5,'#6d777f',2,o1)
+ else s+=each(cars,c=>R(6+c*cw+cw*.3,30.5,cw*.4,4,'#6d777f',1.5,o1))
+ return[W,s]}
+
+/* IC4 (86,5 m): lang, afrundet næse; mørkt tag, hvid vinge, mørkeblåt bånd */
+function ic4(){
+ const E=484,M=380,W=2*E+2*M+12,white='#eef1f2',navy='#1e2c4c',roof='#59626a',J=6+E
+ const nose=`M24 104Q7 99 7 87C8 74 22 65 42 53C62 40 86 28 112 28H${J}V95.5`+`H${J-40}L${J-46} 104H168L162 95.5H82L76 104Z`
+ const band=(x,w)=>R(x,46,w,24,navy)+R(x,94,w,12,'#5b5f62')+L(`M${x} 94h${w}`,'#3c4144',1)
+ const dor=x=>R(x,40,30,56,white,2,o1)+R(x+1,46,28,24,navy)+R(x+1,46,3.5,24,'#d3252f')+R(x+25.5,46,3.5,24,'#d3252f')+R(x+7,48,6.5,30,GD,3,o1)+R(x+16.5,48,6.5,30,GD,3,o1)+L(`M${x+15} 40v56`)+R(x+3,33,24,5,'#11181d',1)
+ const end=first=>{
+  let g=R(0,20,J+10,90,white)+P(`M0 0H${J}V34H150Q118 33 96 42L0 90Z`,roof)+band(120,J)
+   +P('M0 85Q50 82 88 74Q104 70 130 70V46Q122 36 100 38Q88 32 78 32L0 78Z',navy)+P('M0 98Q60 98 82 94H140V110H0Z','#5b5f62')
+  g+=each(5,k=>win(150+k*33,49.5,k%2?25:28,17,3,GD))+each(3,k=>win(356+k*40,49.5,32,17,3,GD))
+  if(first)g+=L('M150 44.5H312','#e8a43a',1.8)
+  let s=clip(nose,g)
+   +P('M39 57L74 36Q86 31 97 33Q93 45 80 56Q62 63 39 57Z',GL,o1)+P('M56 48L74 37L82 35L60 58L48 57Z','#fff','opacity=".35"')+L('M97 33Q92 47 76 58',INK,1.4)
+   +P('M8 84Q20 81 27 84V97Q14 97 9 92Z','#11181d',o1)+R(0,88,11,5,'#4a555d',2)
+   +`<ellipse cx="36" cy="72" rx="6" ry="2.6" transform="rotate(-20 36 72)" fill="#fff3b0" ${o1}/>`
+   +R(112,41,17,53,navy,2.5,o1)+P('M113 70H128V93H113Z',white)+win(115.5,46,10,18,2)+L('M108 54v32M133 54v32','#c8cfd4',1.8)+dor(317)
+   +R(180,24.5,60,4,roof,1.5,o1)+R(380,24.5,70,4,roof,1.5,o1)
+  return s}
+ let s=''
+  s+=end(1)+mirror(W,end(0))
+ for(let c=0;c<2;c++){const x=J+c*M;let g=R(x,20,M,90,white)+R(x,20,M,14,roof)+band(x,M)
+  const dx=c?x+M-120:x+90
+  for(let q=x+16;q<x+M-34;q+=35)if(q+29<dx-2||q>dx+31)g+=win(q,49.5,28,17,3,GD)
+  s+=clip(`M${x} 28H${x+M}`+under(x,x+M,104,[x,x+M]),g)+dor(dx)+R(x+150,24.5,90,4,roof,1.5,o1)}
+ for(const x of[J,W/2,W-J])s+=bellow(x,30,96,7)
+ for(const x of[122,J,W/2,W-J,W-122])s+=bogie(x,27)
+ return[W,s]}
+
+/* EB Vectron (19 m): kantet kasse, næsten lodret front, skrå rude, store hjul */
+function vectron(){
+ const W=392,red='#d61f2b',gr='#939ca2',fr='#655c57'
+ const body='M16 95L17 72Q17 66 20 62L40 40Q44 35.5 51 35.5H341Q348 35.5 352 40L372 62Q375 66 375 72L376 95Z'
+ let s=clip(body,R(0,30,W,80,red)+P('M0 64H42Q48 64 50 58L54 49Q56 45 62 45H330Q336 45 338 49L342 58Q344 64 350 64H400V20H0Z',gr)+R(0,85,W,14,fr)+L('M60 45H332','#f3d9d9',1))
+ const cab=P('M22.5 62.5L41 42Q44 39 49 39H52L43 61Q42 63 39 63Z',GL,o1)+P('M31 60L45 41H50L40 60Z','#fff','opacity=".4"')+L('M27 62L38 50',INK,1.6)
+  +P('M17.5 70L30 69Q31 77 28 81H17Z',DK,o1)+lamp(22.5,73)+lamp(21.5,78.5,'#ff6a5c',1.8)
+  +L('M33 71H50M32 75H50M31 79H50','#8b1119',1.3)
+  +R(62,47,17,45,red,2,o1)+win(65,51,11,15,2)+L('M58.5 54v35M82.5 54v35','#eef1f2',1.9)
+  +P('M13 94H50V103H41L36 109H22L13 101Z',fr,o1)+R(24,97,10,5,DK,1)+R(53,93,11,15,fr,1,o1)+L('M55 98h7M55 103h7',INK,1.3)
+  +R(4,87,10,6,DK)+R(1.5,83,4,14,DK,2,o1)+L('M54 38L62 38','#6b757c',1.4)
+ s+=bogie(108,28,12)+bogie(284,28,12)+cab+mirror(W,cab)
+ s+=L('M126 47V84M196 47V84M266 47V84','#a81620',1)
+ s+=each(7,k=>R(116+k*23,30.5,20,6,k%2?'#7c868c':'#a2abb0',1,o1))
+ s+=R(144,95,104,12,'#4d4642',2,o1)+L('M170 96v10M196 96v10M222 96v10',INK,1)
+ s+=panto(80)+R(290,31,44,3.5,DK,1)+L('M294 30L330 27L300 25H326',INK,2)
+ return[W,s]}
+
+/* Dobbeltdækker (ca. 27 m). kind: abs (styrevogn med afrundet front), b, bk */
+function dd(kind){
+ const wh='#e9edef',navy='#1d2a48',gr='#858e93',abs=kind=='abs',W=abs?556:548
+ const X=abs?p=>+(6+(p-325)*.717).toFixed(1):p=>+(6+(p-10)*.414).toFixed(1),end=abs?546:542
+ const d1=abs?X(484):X(305),d2=abs?X(878):X(985),ds=31.5
+ const under=`V95.5H${d2+42}L${d2+33} 107H${d1-3}L${d1-12} 95.5`
+ const body=abs?`M58 20H${end-7}Q${end} 20 ${end} 27${under}H20Q8 95 7 86Q7 70 15 49Q23 30 36 24Q46 20 58 20Z`:`M6 27Q6 20 13 20H${end-7}Q${end} 20 ${end} 27${under}H6Z`
+ let g=R(0,15,W,95,wh)+(abs?P('M38 10L60 29H560V10Z',gr):R(0,15,W,14,gr))+R(abs?20:0,50,W,20.5,navy)+R(d1-14,94,d2-d1+62,16,gr)
+ if(abs)g+=R(d1,47.6,d2-d1+30,2.2,'#e9b52e')+P('M0 88H12Q18 90 20 98H0Z',DK)
+ let s=clip(body,g)+bogie(abs?56:62,25)+bogie(abs?486:487,25)
+ s+=L(`M${abs?60:12} 29H${end-4}`,'#6b757a',.8)
+ const u0=abs?X(486):X(310),us=28.6
+ s+=each(11,k=>{const x=+(u0+k*us).toFixed(1);return P(`M${x+.8} 46.5L${x+2} 34Q${x+2.3} 31.5 ${x+5} 31.5H${x+21}Q${x+23.5} 31.5 ${x+24} 34L${x+25.2} 46.5Z`,'#bcdcea',o1)+P(`M${x+13} 33h6l-5 12h-6z`,'#fff','opacity=".55"')})
+ const door=x=>R(x,51,ds,54,navy,1,o1)+R(x+1,71,ds-2,23,wh)+R(x+1,94,ds-2,10,gr)+R(x+.8,64,4.6,24,'#c22737')+R(x+ds-5.4,64,4.6,24,'#c22737')+R(x+7,60,6,29,GD,3,o1)+R(x+ds-13,60,6,29,GD,3,o1)+L(`M${x+ds/2} 51v54`,INK,1.3)
+ s+=door(d1)+door(d2)
+ const l0=d1+ds+13.5,ls=(d2-14-l0)/8
+ s+=each(8,k=>win(+(l0+k*ls).toFixed(1),72.5,+(ls-3).toFixed(1),17.5,2.5,GD))
+ s+=R((d1+d2)/2,55,24,6.5,'#101820',1)+L(`M${(d1+d2)/2+4} 58.3h15`,'#e6c84a',1.5)
+ const ac=x=>R(x,17.5,36,5,DK,1,o1)+L(`M${x+7} 18v4M${x+14} 18v4M${x+21} 18v4M${x+28} 18v4`,'#a9b2b8',1)
+ if(abs){
+  s+=win(X(427),52.5,25,16,2)+P('M20.5 69.5L25 55Q26 52.5 29 52.5H48V69.5Z',GL,o1)+L('M37 52.5V69.5')
+   +P('M10.5 66Q15 48 27 32L33 29L32 34Q21 48 15 68Z','#1b242b',o1)+lamp(11.5,75)+lamp(11,80,'#ff6a5c',1.6)
+   +R(X(394),32,9,10,DK,1,o1)+ac(X(396))+ac(X(960))+R(62,13,3,8,DK)
+   +win(X(954),53,16,15,2)+win(X(981),53,24,15,2)+R(X(1024),75,33,14,wh,1,o1)+L(`M${X(1024)+16} 75v14`,INK,1)
+   +buffer(8,-1)+buffer(end+1,1)+R(end,28,5,62,'#20282e',2,o1)
+ }else{
+  s+=win(X(37),53,17,15,2)+win(X(128),53,26,15,2)+win(X(202),53,16.5,15,2)+win(X(1113),53,13,15,2)+win(X(1155),53,22.5,15,2)
+   +R(X(37),74,18,17,'#c9c6bd',1,o1)+L(`M${X(37)+4} 77v11M${X(37)+9} 77v11M${X(37)+14} 77v11`,'#7c7a72',1.1)
+   +ac(X(140))+ac(X(1118))+R(1,28,5,62,'#20282e',2,o1)+R(end,28,5,62,'#20282e',2,o1)+buffer(8,-1)+buffer(end-1,1)
+  if(kind=='bk'){const p=d2+ds+5;s+=R(p,75,13,14,'#2166b5',1.5,o1)+R(p+16,75,13,14,'#2166b5',1.5,o1)
+   +`<circle cx="${p+5.5}" cy="78" r="1.5" fill="#fff"/>`+L(`M${p+5.5} 80v3h3l1 3M${p+4} 82a2.6 2.6 0 1 0 3.5 4`,'#fff',1.1)
+   +`<circle cx="${p+19.5}" cy="84.5" r="2.2" fill="none" stroke="#fff"/><circle cx="${p+25.3}" cy="84.5" r="2.2" fill="none" stroke="#fff"/>`+L(`M${p+19.5} 84.5l2-4.2h2.6l1.2 4.2M${p+23.5} 78.6h1.8`,'#fff',1)}
+ }
+ return[W,s]}
+
+/* EC Talgo: korte (13 m), lave vogne med ét hjulpar mellem vognene */
+function talgo(){
+ const cw=264,n=3,W=cw*n+24,red='#dc1f28';let s=''
+ for(let c=0;c<=n;c++)s+=wheel(12+c*cw,9)
+ for(let c=0;c<n;c++){const x=17+c*cw,w=cw-10,K=.487,X=p=>+(x+(p-242)*K).toFixed(1)
+  s+=clip(`M${x} 52Q${x} 45 ${x+7} 45H${x+w-7}Q${x+w} 45 ${x+w} 52V96H${x+w-15}V106H${x+15}V96H${x}Z`,
+   R(x,40,w,70,red)+R(x,40,w,7.5,'#9aa3a8')+R(x,65,w,19,'#1a2025')+R(x,100,w,8,'#3d464d')+L(`M${x} 51h${w}`,'#f0565b',1.2)+L(`M${x} 96h${w}`,'#a5121a',1))
+  s+=[268,340,410,480,551].map(p=>win(X(p),67,26.5,15,2.5,GD)).join('')+win(X(620),67,13,15,2.5,GD)
+  s+=R(X(674),53,22,47,'#cfd4d6',2.5,o1)+R(X(674)+5.5,57,11,5,'#1c2328',1)+R(X(674)+5.5,64,11,20,'#1c2328',1.5)+L(`M${X(674)+6} 89h10`,INK,1.3)
+  s+=P(`M${X(575)} 45L${X(605)} 38.5H${X(738)}Q${X(752)} 40 ${X(757)} 47Z`,'#9aa3a8',o1)+L(`M${X(634)} 42h11M${X(664)} 42h11M${X(692)} 42h13`,INK,2)}
+ for(let c=0;c<=n;c++){const x=12+c*cw;s+=bellow(x,48,92,8)+P(`M${x-17} 93H${x+17}V98H${x+11}L${x+6} 95H${x-6}L${x-11} 98H${x-17}Z`,'#39434b',o1)}
+ return[W,s]}
+
+function other(){const W=540
+ return[W,clip(box(10,520,30,95),R(0,15,W,95,'#b9c2c7')+R(0,15,W,24,'#7b868d')+R(0,88,W,12,'#7b868d'))+bogie(74,25)+bogie(466,25)+each(11,k=>win(62+k*38,54,28,19,3))+R(20,50,20,46,'#d5dadd',2,o1)+R(500,50,20,46,'#d5dadd',2,o1)+buffer(10,-1)+buffer(530,1)]}
+
+const C='https://commons.wikimedia.org/wiki/File:',LJ='Leif Jørgensen'
+const art=[
+ {key:'ic3',label:'IC3 · MF',draw:()=>gummi(3,392),by:LJ,file:'DSB IC3 51 at Nordhavn Station.jpg'},
+ {key:'ir4',label:'IR4 · ER',draw:()=>gummi(4,382,true),by:LJ,file:'DSB IR4 18 at Østerport Station 01.jpg'},
+ {key:'ic4',label:'IC4 · MG',draw:ic4,by:LJ,file:'DSB IC4 45 at Østerport Station.jpg'},
+ {key:'eb',label:'EB · Vectron',draw:vectron,by:LJ,file:'DSB EB 3209 at København H 01.jpg'},
+ {key:'abs',label:'DD · ABs',draw:()=>dd('abs'),by:'Falk2',file:'C01 298 Bf Østerport, ABs 7916.jpg'},
+ {key:'b',label:'DD · B',draw:()=>dd('b'),by:LJ,file:'DSB B 7707 at Østerport Station.jpg'},
+ {key:'bk',label:'DD · Bk',draw:()=>dd('bk'),by:LJ,file:'Double-decker train at Østerport Station 07.jpg'},
+ {key:'talgo',label:'EC · Talgo',draw:talgo,by:LJ,file:'EC 0407 på Helgoland Maskindepot 09.jpg'}],
+ unknown={key:'other',draw:other}
+for(const a of[...art,unknown]){const[w,s]=a.draw();a.w=w;document.getElementById('defs').insertAdjacentHTML('beforeend',`<symbol id="t-${a.key}" viewBox="0 0 ${w} 114">${s}</symbol>`)}
+/* insertAdjacentHTML i <defs> parser som SVG i alle nyere browsere */
+function artFor(name){const n=name.toUpperCase().trim();return[...art].sort((a,b)=>b.label.length-a.label.length).find(x=>n===x.label.toUpperCase()||n.startsWith(x.label.toUpperCase()+' '))||unknown}
+function profile(name){const a=artFor(name);return`<span class="crop"><svg class="t${a.key=='abs'?' flip':''}" viewBox="0 0 ${a.w} 114" width="${a.w}" height="114" aria-hidden="true"><use href="#t-${a.key}"/></svg></span>`}
+
+/* IC1 udgik i 0.6. Typen bliver kun stående, hvis en gemt oprangering stadig bruger den. */
+function dropIC1(x){const k=x.types.findIndex(t=>t.name==='IC1 · DB');if(k<0||x.types.length<2)return x
+ x.train=x.train.filter(a=>a.k!==k);if(x.saved.some(z=>z.train.some(a=>a.k===k)))return x
+ x.types.splice(k,1);for(const t of[x.train,...x.saved.map(z=>z.train)])for(const a of t)if(a.k>k)a.k--;return x}
+
+/* ---------- Data og beregning (uændret fra 0.4) ---------- */
+const $=x=>document.getElementById(x),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),fmt=n=>n.toLocaleString('da-DK',{maximumFractionDigits:3}),fields=['Egenvægt (t)','Længde (m)','G (t)','P (t)','R (t)','Reference (%)','Maks. km/t'],modes=['G','P','R'],states=['Aktiv','Bogie 1 ude','Bogie 2 ude','Anden delvis','Helt udkoblet'],ok=x=>/^\d+([.,]\d+)?$/.test(String(x))&&Number.isFinite(num(x)),num=x=>Number(String(x).replace(',','.')),input=(label,id,v='')=>'<label>'+label+'<input inputmode="decimal" autocomplete="off" id="'+id+'" value="'+esc(v)+'"></label>',opts=(a,j)=>a.map((v,k)=>'<option value="'+k+'" '+(k==j?'selected':'')+'>'+esc(v)+'</option>').join(''),copyOf=x=>JSON.parse(JSON.stringify(x))
+let d={types:art.map(a=>({name:a.label,v:[]})),train:[],saved:[]},i=0,drag,reportText='',downloads=null,yes=null
+try{const x=JSON.parse(localStorage.getItem('togblik')||'null');if(valid(x))d=dropIC1(x)}catch{}
+function persist(){try{localStorage.setItem('togblik',JSON.stringify(d));$('offline').textContent='Data gemmes kun i denne browser.'}catch{$('offline').textContent='Browseren gemmer ikke data. Tag en backup, før du lukker.'}}
+function valid(x){const str=s=>typeof s==='string',train=t=>Array.isArray(t)&&t.every(a=>a&&Number.isInteger(a.k)&&x.types[a.k]&&Number.isInteger(a.m)&&modes[a.m]&&Number.isInteger(a.s)&&states[a.s]&&[a.red,a.nr].every(str));return!!x&&Array.isArray(x.types)&&x.types.length>0&&x.types.every(h=>h&&str(h.name)&&Array.isArray(h.v)&&h.v.every(v=>v==null||str(v)))&&train(x.train)&&Array.isArray(x.saved)&&x.saved.every(z=>z&&str(z.name)&&train(z.train))}
+function catalog(){const q=$('search').value.toLowerCase();$('list').innerHTML=d.types.map((t,k)=>t.name.toLowerCase().includes(q)?'<button onclick="add('+k+')"><span class="name">'+esc(t.name)+'<i>＋</i></span>'+profile(t.name)+'</button>':'').join('')||'<p>Ingen typer passer til søgningen.</p>'}
+function add(k){i=d.train.push({k,m:2,s:0,red:'',nr:''})-1;draw()}
+function change(key,v){const a=d.train[i];a[key]=v;if(['s','m'].includes(key))a.red='';draw()}
+function move(a,b){if(a==null||b<0||b>=d.train.length)return;d.train.splice(b,0,d.train.splice(a,1)[0]);i=b;draw()}
+function half(a){return d.types[a.k].name==='EB · Vectron'&&[1,2].includes(a.s)&&a.red===''}
+function draw(){
+ let t=d.train,w=0,b=0,l=0,errors=[],lines=[],seen=new Set(),pos=$('rail').scrollLeft
+ $('count').textContent='Oprangering · '+t.length+(t.length===1?' enhed':' enheder')
+ $('rail').innerHTML=t.map((a,j)=>{
+  let h=d.types[a.k],v=h.v,name=(h.name+' '+a.nr).trim(),weight=num(v[0]),brake=half(a)?num(v[a.m+2])/2:a.s===4?0:num(v[a.m+2])-(a.s?num(a.red):0)
+  let fail=x=>errors.push((j+1)+'. '+name+' · '+x)
+  if(!ok(v[0])||num(v[0])<=0)fail('kontrollér egenvægt')
+  if(!ok(v[1])||num(v[1])<=0)fail('længde mangler')
+  if(a.s!==4&&(!ok(v[a.m+2])||num(v[a.m+2])<=0))fail('mangler bremsevægt i '+modes[a.m])
+  if(!half(a)&&a.s>0&&a.s<4&&(!ok(a.red)||num(a.red)<=0||brake<=0))fail('Indtast reduktion i ton over nul og under bremsevægten')
+  if(a.nr&&seen.has(a.nr))fail('nummer gentaget');if(a.nr)seen.add(a.nr)
+  w+=weight;b+=brake;l+=num(v[1]);lines.push((j+1)+'. '+name+' · '+modes[a.m]+' · '+states[a.s]+(half(a)?' · 50 % bremsevægt (test)':a.red?' · reduktion '+a.red+' t':''))
+  return'<button draggable="true" ondragstart="drag='+j+'" ondragover="event.preventDefault()" ondrop="event.preventDefault();move(drag,'+j+')" class="'+(i===j?'sel ':'')+(a.s?'off ':'')+(j&&j===t.length-1?'last':'')+'" aria-pressed="'+(i===j)+'" onclick="i='+j+';draw()">'+profile(h.name)+'<span class="cap">'+esc(name)+'<small>'+modes[a.m]+' · '+states[a.s]+'</small></span></button>'
+ }).join('')||'<p>Tryk på en type nedenfor for at sætte den på sporet.</p>'
+ let good=t.length&&!errors.length&&[w,b,l,100*b/w].every(Number.isFinite)
+ let summary=['Togvægt','Bremsevægt','Bremseprocent','Længde'].map((x,j)=>[x,good?fmt([w,b,100*b/w,l][j])+[' t',' t',' %',' m'][j]:'—'])
+ $('stats').innerHTML='<div class="wrap">'+summary.map(([x,y])=>'<div><small>'+x+'</small><strong>'+y+'</strong></div>').join('')+'</div>'
+ reportText=['TOGBLIK · TEST · IKKE TIL DRIFT',new Date().toLocaleString('da-DK'),'',...lines,'',...summary.map(z=>z.join(': ')),...errors,'','Hastighed og kompatibilitet ikke vurderet'].join('\n')
+ let a=t[i],h=a&&d.types[a.k]
+ $('detail').innerHTML=a?'<h2>'+esc(h.name)+'</h2>'+profile(h.name)+'<div class="row"><button onclick="move(i,i-1)">← Flyt</button><button onclick="move(i,i+1)">Flyt →</button><button onclick="tRemove()">Fjern</button><button onclick="edit('+a.k+')">Typeværdier</button></div><div class="grid"><label>Køretøjsnummer<input id="nr" inputmode="numeric" autocomplete="off" value="'+esc(a.nr)+'"></label><label>Bremsestilling<select onchange="change(\'m\',+this.value)">'+opts(modes,a.m)+'</select></label><label>Bremser<select onchange="change(\'s\',+this.value)">'+opts(states,a.s)+'</select></label>'+(half(a)?'<b class="warn">Vectron · 50 % af valgt bremsevægt (testregel)</b>':a.s&&a.s<4?input('Samlet reduktion (t)','red',a.red):'')+'</div><small>Reference '+esc(h.v[5]||'—')+' % · kun til sammenligning</small>':'<h2>Klargør materiel</h2><p>Åbn Indstillinger og vælg en type. Indtast værdierne én gang for alle ens enheder. Opret en kopi ved afvigelser.</p>'
+ for(let key of['nr','red'])if($(key))$(key).oninput=e=>{let p=e.target.selectionStart;a[key]=e.target.value;draw();$(key).focus();$(key).setSelectionRange(p,p)}
+ if(errors.length)$('detail').insertAdjacentHTML('beforeend','<p class="warn">'+errors.map(esc).join('<br>')+'</p>')
+ const r=$('rail'),el=r.children[i];r.scrollLeft=pos
+ if(t.length&&el){const x=el.getBoundingClientRect(),y=r.getBoundingClientRect();if(x.right>y.right)r.scrollLeft+=x.right-y.right+18;if(x.left<y.left)r.scrollLeft+=x.left-y.left-18}
+ persist()
+}
+function tRemove(){d.train.splice(i,1);i=Math.max(0,i-1);draw()}
+
+/* ---------- Dialoger på siden (Safari i webvisning blokerer prompt, confirm og print) ---------- */
+function popup(title,body){$('box').innerHTML='<div class="row"><h2>'+esc(title)+'</h2><button onclick="closeBox()">Luk</button></div>'+body;$('modal').classList.add('open');$('modal').scrollTop=0}
+function closeBox(){$('modal').classList.remove('open')}
+$('modal').onclick=e=>{if(e.target===$('modal'))closeBox()}
+addEventListener('keydown',e=>{if(e.key==='Escape')closeBox()})
+function ask(title,text,button,fn){yes=fn;popup(title,'<p>'+esc(text)+'</p><div class="row"><button class="on" onclick="closeBox();yes()">'+button+'</button><button onclick="closeBox()">Annullér</button></div>')}
+function clearTrain(){if(d.train.length)ask('Ryd oprangering?','Alle enheder fjernes fra sporet. Gemte oprangeringer bliver liggende.','Ryd',()=>{d.train=[];i=0;draw()})}
+function settings(){popup('Materielbibliotek','<div class="types">'+d.types.map((h,k)=>'<button onclick="edit('+k+')">'+profile(h.name)+esc(h.name)+'<br><small>'+(h.v[0]&&h.v[1]&&h.v.slice(2,5).some(Boolean)?'Indtastet · ikke valideret':'Mangler data')+'</small></button>').join('')+'<button onclick="edit(-1)">＋ Ny type</button></div><p><button onclick="backup()">Backup og gendannelse</button></p>')}
+function edit(k,copy=false){let h=d.types[k]||{name:'',v:[]};popup('Typeværdier','<label>Type, litra eller individuelt nummer<input id="titleField" value="'+esc(h.name+(copy?' kopi':''))+'"></label><p>Bremsevægt i ton pr. stilling. Lad ukendte felter stå tomme. Ændringer gælder også gemte tog.</p><div class="grid">'+fields.map((f,j)=>input(f,'f'+j,h.v[j])).join('')+'</div><p id="err" class="warn" hidden></p><p class="row"><button class="on" onclick="commit('+(copy?-1:k)+')">Gem</button>'+(k>=0&&!copy?'<button onclick="edit('+k+',true)">Kopiér type</button>':'')+'<button onclick="settings()">Tilbage</button></p>')}
+function commit(k){let name=$('titleField').value.trim(),v=fields.map((_,j)=>$('f'+j).value.trim());if(!name||d.types.some((t,j)=>j!==k&&t.name===name)||v.some(x=>x&&!ok(x))){$('err').hidden=false;$('err').textContent='Vælg et unikt navn og brug positive tal eller tomme felter.';return}d.types[k<0?d.types.length:k]={name,v};catalog();draw();settings()}
+function saveTrain(){if(!d.train.length)return popup('Gem oprangering','<p>Sæt mindst én enhed på sporet først.</p>');popup('Gem oprangering','<label>Navn<input id="trainName" autocomplete="off"></label><p><button class="on" onclick="storeTrain()">Gem</button></p>');$('trainName').focus()}
+function storeTrain(){const name=$('trainName').value.trim();if(!name)return $('trainName').focus();d.saved.push({name,train:copyOf(d.train)});persist();saved()}
+function saved(){popup('Gemte oprangeringer',d.saved.map((z,j)=>'<div class="save"><button onclick="loadTrain('+j+')">'+esc(z.name)+' <small>· '+z.train.length+' enh.</small></button><button onclick="dropTrain('+j+')">Slet</button></div>').join('')||'<p>Brug Gem som… for at gemme dit første tog.</p>')}
+function loadTrain(j){d.train=copyOf(d.saved[j].train);i=0;closeBox();draw()}
+function dropTrain(j){ask('Slet oprangering?','“'+d.saved[j].name+'” slettes fra denne browser.','Slet',()=>{d.saved.splice(j,1);persist();saved()})}
+function out(id,file,type){return'<div class="row"><button class="on" onclick="copyText(this,\''+id+'\')">Kopiér</button>'+(downloads?'<button onclick="saveFile(this,\''+id+'\',\''+file+'\',\''+type+'\')">Gem fil</button>':'')+'</div>'}
+function report(){popup('Rapport','<pre id="rep">'+esc(reportText)+'</pre>'+out('rep','Togblik-rapport.txt','text/plain'))}
+const textOf=id=>$(id).value??$(id).textContent
+async function copyText(btn,id){try{await navigator.clipboard.writeText(textOf(id));btn.textContent='Kopieret'}catch{const e=$(id);if(e.select)e.select();else getSelection().selectAllChildren(e);btn.textContent='Markeret: vælg Kopiér'}}
+async function saveFile(btn,id,filename,type){try{await downloads.save({filename,data:new Blob([textOf(id)],{type})});btn.textContent='Gemt'}catch{btn.textContent='Ikke gemt'}}
+function backup(){popup('Backup og gendannelse','<label>Dine data<textarea id="bak" rows="4" readonly>'+esc(JSON.stringify(d))+'</textarea></label><p></p>'+out('bak','Togblik.json','application/json')+'<p>En backup fra version 0.4 kan også gendannes her.</p><label>Vælg backupfil<input id="bakFile" type="file" accept=".json,application/json" onchange="restoreFile(this.files[0])"></label><p></p><label>… eller indsæt backupteksten<textarea id="bakIn" rows="3"></textarea></label><p id="err" class="warn" hidden></p><p><button onclick="restore($(\'bakIn\').value)">Gendan</button></p>')}
+async function restoreFile(f){if(f)restore(await f.text())}
+function restore(text){let x;try{x=JSON.parse(text)}catch{}if(!valid(x)){$('err').hidden=false;$('err').textContent='Det er ikke en gyldig Togblik-backup.';return}ask('Erstat alle data?','Typer, tog og gemte oprangeringer i denne browser erstattes af backuppen.','Erstat',()=>{d=dropIC1(x);i=0;catalog();draw()})}
+function home(){popup('Læg Togblik på hjemmeskærmen','<ol><li>Åbn siden i Safari på iPad’en.</li><li>Tryk på Del-knappen (firkanten med pil op).</li><li>Vælg <b>Føj til hjemmeskærm</b>.</li><li>Tryk <b>Tilføj</b>.</li></ol><p>Togblik ligger nu som en knap mellem dine apps. Data kan være adskilt mellem Safari og knappen, så brug altid den samme vej ind.</p>')}
+function credits(){popup('Om tegningerne','<p>Tegningerne er tegnet til appen ud fra de fotos, som version 0.4 brugte. De er typeeksempler i omtrent samme målestok. Talgo er vist som et udsnit på tre vogne.</p><p>Forlæg, alle fra Wikimedia Commons under <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Tegningerne deles under samme licens.</p>'+art.map(a=>'<p><b>'+a.label+'</b><br>'+a.by+' · <a href="'+C+encodeURIComponent(a.file.replaceAll(' ','_'))+'" target="_blank" rel="noopener noreferrer">'+a.file+'</a></p>').join(''))}
+
+function start(s){if(s&&valid(s.d)){d=dropIC1(s.d);i=Math.min(s.i|0,Math.max(0,d.train.length-1))}catalog();draw()}
+const hot=window.claude?.hot
+hot?.snapshot?.(()=>({d,i}))
+if(hot?.ready)hot.ready(start);else start(hot?.data)
+if(window.claude?.use)window.claude.use('downloads').then(x=>downloads=x).catch(()=>{})
+else downloads={async save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)}}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
+</script></body></html>
