@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="da"><head><meta charset="utf-8">
 <title>Togblik</title>
-<meta name="claude:search" content="Togblik: testværktøj på dansk til at sammensætte et tog af tegnede tog- og vogntyper (IC3, IR4, IC4, Vectron, dobbeltdækker, Talgo) og beregne togvægt, bremsevægt, bremseprocent og længde ud fra egne indtastede værdier. Tegnet togstamme på et spor øverst, materielbibliotek og detaljer nedenunder. Oprangering, train consist builder, brake percentage calculator.">
+<meta name="claude:search" content="Togblik: testværktøj på dansk til at sammensætte et tog af tegnede tog- og vogntyper (IC3, IR4, IC4, Vectron, dobbeltdækker, Talgo, ComfortJet) og beregne togvægt, bremsevægt, bremseprocent og længde ud fra egne indtastede værdier. Tegnet togstamme på et spor øverst, materielbibliotek og detaljer nedenunder. Oprangering, train consist builder, brake percentage calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="ikon-180.png"><link rel="icon" href="ikon-180.png"><meta name="apple-mobile-web-app-title" content="Togblik"><meta name="theme-color" content="#ffffff">
@@ -26,7 +26,7 @@ svg.t{display:block;pointer-events:none}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
 <header class="wrap row top"><h1>Togblik</h1><div class="row"><button onclick="saved()">Oprangeringer</button><button onclick="settings()">Indstillinger</button><button onclick="report()">Rapport</button><claude-share></claude-share></div></header>
-<div class="notice"><div class="wrap"><b>Testversion 0.6. Må ikke bruges i drift.</b> Hastighed og kompatibilitet er ikke kontrolleret. <span id="offline"></span></div></div>
+<div class="notice"><div class="wrap"><b>Testversion 0.7. Må ikke bruges i drift.</b> Hastighed og kompatibilitet er ikke kontrolleret. <span id="offline"></span></div></div>
 <style>
 .scene{background:#cfe6f2;overflow:hidden}
 .scene .row{padding-top:14px;justify-content:space-between}
@@ -220,6 +220,46 @@ function talgo(){
  for(let c=0;c<=n;c++){const x=12+c*cw;s+=bellow(x,48,92,8)+P(`M${x-17} 93H${x+17}V98H${x+11}L${x+6} 95H${x-6}L${x-11} 98H${x-17}Z`,'#39434b',o1)}
  return[W,s]}
 
+/* ComfortJet (26,5 m pr. vogn, styrevogn 26,8 m): mørkt rillet tag, hvid kant, blå side, mørk linje.
+   Dørene sidder som på de rigtige vogne: BRmpz og Bbmpz har kun dør i den ene ende */
+function cj(kind){
+ const af=kind=='afmpz',x0=af?9:6,end=af?545:536,W=af?556:548,first=af||kind=='ampz'
+ const roof='#2c4683',navy='#1f2f6e',blue='#2486d6',wh='#e9ecec',sk='#a9b0b3',B1=af?84:82,B2=af?469:461
+ const cut=(l,r,t)=>`H${r}L${r-5} ${t}H${l+5}L${l} 97`
+ const under=`V106H${B2+42}L${B2+37} 97H${B2-42}L${B2-48} 106H${B1+48}L${B1+42} 97H${B1-42}`
+ const body=af?`M62 31H${end-3}L${end} 45${under}L${B1-46} 100H18Q11 98 10.5 90L11 74Q11 68 14 63L30 40Q36 32 48 31Z`
+  :`M${x0+4} 31H${end-4}L${end} 45${under}L${B1-47} 106H${x0}V45Z`
+ let g=R(0,20,W,95,blue)+R(0,20,W,26,roof)+[34,37,40].map(y=>L(`M${af?58:x0+14} ${y}H${end-10}`,'#1b2f63',.9)).join('')+R(0,45.5,W,4.5,wh)+R(0,82,W,30,wh)+R(0,100,W,10,sk)+R(0,81.5,W,4.8,navy)
+ if(first)g+=R(af?158:44,47.6,(af?506:end-40)-(af?158:44),2.6,'#edc22e')
+ if(af)g+=P('M0 20H60V45.5H46Q37 46 32 54L20 72H0Z',roof)+P('M66 45.5H46Q36 46 31 55L15 79H0V86H17L37 57Q41 50 50 50H66Z',wh)
+  +P('M0 86H17L24 76V104H0Z','#2a6fc4')+P('M24 82H112V88H92Q66 88 52 99L40 106H20Z',wh)+P('M20 103Q44 84 72 81.5H118V86.5H78Q54 88 36 106H20Z',navy)
+ let s=clip(body,g)
+ const door=x=>R(x,51,25,53,navy,1.5,o1)+R(x+8.5,57,8,29,'#141b22',4)+R(x+10.3,59,4.4,4.4,wh,.6)+L(`M${x-1.5} 50.5h28`,INK,1.8)+lamp(x+29.5,87.5,'#3fae6b',1.5)
+ const disp=x=>R(x,60,13,9,'#11181d',1,o1)+L(`M${x+3} 63h7M${x+3} 66h5`,'#f0a030',1.1)
+ const glass=(a,b,n,last)=>{const w=(b-a-4)/n;return R(a,57,b-a,22.5,'#141b22',3,o1)+each(n,k=>k==n-1&&last?last(a+2+k*w+1.5,w-3):R(+(a+2+k*w+1.5).toFixed(1),59.2,+(w-3).toFixed(1),18,GD,2)+P(`M${(a+2+k*w+w*.6).toFixed(1)} 59.7h${(w*.2).toFixed(1)}l-6 17h${(-w*.2).toFixed(1)}z`,'#fff','opacity=".25"'))}
+ const l=x0+9,r=end-34,red=x=>R(x,90,6,4,'#d3252f',.8)
+ if(af)s+=R(96,61,13,9,'#11181d',1,o1)+door(127)+glass(162,458,8)+door(r)+disp(487)+red(494)
+  +P('M27 72Q31 63 37 57Q40 54 45 54H66V72Z','#11181d',o1)+R(50,57,12,12,GD,2)+P('M70 55H92Q82 58 76 68H70Z','#16233a')
+  +P('M14.5 63.5L30 42H36L22 64Q18 67 14.5 63.5Z',GL,o1)+L('M17 64L27 50',INK,1.5)
+  +P('M11.5 76L19 75Q20 82 18 87H11Z',DK,o1)+lamp(14.7,78.8,'#fff3b0',1.9)+lamp(14.3,83.6,'#ff6a5c',1.7)
+  +R(42,27.5,9,4,DK,1.5,o1)+L('M56 31V24',INK,2)+P('M8 93H30V103L24 107H12L8 101Z',DK,o1)+buffer(9,-1)
+ else{
+  const L0=kind=='brmpz'?0:1,R0=kind=='bbmpz'?0:1
+  if(kind=='bbmpz')s+=door(134)+disp(114)+red(118)
+  else if(L0)s+=door(l)+red(l+34)+(kind=='bdmpz'?'':disp(l+33))
+  if(R0)s+=door(r)+red(r-16)+(kind=='bdmpz'?'':disp(r-22))
+  if(kind=='bbmpz')s+=glass(168,452,8,(x,w)=>R(x,59.2,w,18,'#bfe0ee',2)+P(`M${x} 70q${w/4} -6 ${w/2} -2t${w/2} -1V75.2q0 2 -2 2H${x+2}q-2 0 -2 -2z`,'#7cb342')+P(`M${x+4} 77.2q8 -6 ${w-8} -5l3 5z`,'#f0b429')+`<circle cx="${x+w-7}" cy="63" r="2.2" fill="#ffd54a"/><circle cx="${x+10}" cy="67" r="2" fill="#d3252f"/><circle cx="${x+18}" cy="69" r="2" fill="#7b3fa0"/>`)
+   +`<circle cx="177" cy="61.8" r="1.5" fill="#fff"/>`+L('M177 64v4.6h4l1.4 4.4M174.8 66.6a4 4 0 1 0 5 5.8','#fff',1.5)
+   +P('M494 63a9 9 0 0 1 9 9H485.5Q485 69 482 68Q487 63 494 72Z',wh)+P('M494 62.5V71.5H503Q503 63 494 62.5Z',wh)+L('M483 66l4 1.5 2 5.5h13','#e9ecec',1.8)+`<circle cx="489" cy="77.2" r="2.2" fill="none" stroke="${wh}" stroke-width="1.5"/><circle cx="500" cy="77.2" r="2.2" fill="none" stroke="${wh}" stroke-width="1.5"/>`
+  else if(kind=='brmpz')s+=glass(104,452,8)+R(66,57,15,20,'none',1,`stroke="${wh}" stroke-width="1.4"`)+L('M69.5 60.5L77.5 73.5M77.5 60.5L69.5 73.5',wh,1.7)
+   +`<circle cx="392" cy="92.5" r="5.2" fill="${blue}"/>`+L('M390 89.5v6M394 89.5v6','#fff',1.3)
+  else if(kind=='bdmpz')s+=glass(76,430,10)+`<circle cx="462" cy="72.5" r="5" fill="none" stroke="${wh}" stroke-width="1.6"/><circle cx="478" cy="72.5" r="5" fill="none" stroke="${wh}" stroke-width="1.6"/>`+L('M462 72.5l4.5 -8.5h7l4.5 8.5M466.5 64l3 8.5 5 -8.5M465 62.3h3M473.8 64l-.8 -2.6h2.6',wh,1.5)
+  else s+=glass(76,464,first?9:11)
+ }
+ s+=R(end-52,30,34,3.5,'#5d6d95',1,o1)+bogie(B1,25)+bogie(B2,25)+R(end,38,6,58,'#1a2340',2,o1)+buffer(end+1,1)
+ if(!af)s+=R(x0+18,30,34,3.5,'#5d6d95',1,o1)+R(0,38,6,58,'#1a2340',2,o1)+buffer(8,-1)
+ return[W,s]}
+
 function other(){const W=540
  return[W,clip(box(10,520,30,95),R(0,15,W,95,'#b9c2c7')+R(0,15,W,24,'#7b868d')+R(0,88,W,12,'#7b868d'))+bogie(74,25)+bogie(466,25)+each(11,k=>win(62+k*38,54,28,19,3))+R(20,50,20,46,'#d5dadd',2,o1)+R(500,50,20,46,'#d5dadd',2,o1)+buffer(10,-1)+buffer(530,1)]}
 
@@ -232,22 +272,30 @@ const art=[
  {key:'abs',label:'DD · ABs',draw:()=>dd('abs'),by:'Falk2',file:'C01 298 Bf Østerport, ABs 7916.jpg'},
  {key:'b',label:'DD · B',draw:()=>dd('b'),by:LJ,file:'DSB B 7707 at Østerport Station.jpg'},
  {key:'bk',label:'DD · Bk',draw:()=>dd('bk'),by:LJ,file:'Double-decker train at Østerport Station 07.jpg'},
- {key:'talgo',label:'EC · Talgo',draw:talgo,by:LJ,file:'EC 0407 på Helgoland Maskindepot 09.jpg'}],
+ {key:'talgo',label:'EC · Talgo',draw:talgo,by:LJ,file:'EC 0407 på Helgoland Maskindepot 09.jpg'},
+ {key:'cjafmpz',label:'ComfortJet · Afmpz',draw:()=>cj('afmpz'),by:'Ventura35',cc0:1,file:'Afmpz880 Sedlec.jpg'},
+ {key:'cjampz',label:'ComfortJet · Ampz',draw:()=>cj('ampz'),by:LJ,file:'Presentation of ČD ComfortJet in Copenhagen - ČD Ampz 73 54 19-90 019-7.jpg'},
+ {key:'cjbrmpz',label:'ComfortJet · BRmpz',draw:()=>cj('brmpz'),by:LJ,file:'Presentation of ČD ComfortJet in Copenhagen - ČD BRmpz 73 54 85-90 019-6.jpg'},
+ {key:'cjbbmpz',label:'ComfortJet · Bbmpz',draw:()=>cj('bbmpz'),by:LJ,file:'Presentation of ČD ComfortJet in Copenhagen - ČD Bbmpz 73 54 84-90 019-7 01.jpg'},
+ {key:'cjbmpz',label:'ComfortJet · Bmpz',draw:()=>cj('bmpz'),by:LJ,file:'Presentation of ČD ComfortJet in Copenhagen - ČD Bmpz 73 54 20-90 219-0.jpg'},
+ {key:'cjbdmpz',label:'ComfortJet · Bdmpz',draw:()=>cj('bdmpz'),by:LJ,file:'Presentation of ČD ComfortJet in Copenhagen - ČD Bdmpz 73 54 20-90 019-4 01.jpg'}],
  unknown={key:'other',draw:other}
 for(const a of[...art,unknown]){const[w,s]=a.draw();a.w=w;document.getElementById('defs').insertAdjacentHTML('beforeend',`<symbol id="t-${a.key}" viewBox="0 0 ${w} 114">${s}</symbol>`)}
 /* insertAdjacentHTML i <defs> parser som SVG i alle nyere browsere */
 function artFor(name){const n=name.toUpperCase().trim();return[...art].sort((a,b)=>b.label.length-a.label.length).find(x=>n===x.label.toUpperCase()||n.startsWith(x.label.toUpperCase()+' '))||unknown}
-function profile(name){const a=artFor(name);return`<span class="crop"><svg class="t${a.key=='abs'?' flip':''}" viewBox="0 0 ${a.w} 114" width="${a.w}" height="114" aria-hidden="true"><use href="#t-${a.key}"/></svg></span>`}
+function profile(name){const a=artFor(name);return`<span class="crop"><svg class="t${/^(abs|cjafmpz)$/.test(a.key)?' flip':''}" viewBox="0 0 ${a.w} 114" width="${a.w}" height="114" aria-hidden="true"><use href="#t-${a.key}"/></svg></span>`}
 
 /* IC1 udgik i 0.6. Typen bliver kun stående, hvis en gemt oprangering stadig bruger den. */
+/* ComfortJet kom til i 0.7: føjes én gang til data, der er gemt i en ældre version */
+function addCJ(x){if(!x.cj){for(const a of art)if(a.key.startsWith('cj')&&!x.types.some(t=>t.name===a.label))x.types.push({name:a.label,v:[]});x.cj=1}return x}
 function dropIC1(x){const k=x.types.findIndex(t=>t.name==='IC1 · DB');if(k<0||x.types.length<2)return x
  x.train=x.train.filter(a=>a.k!==k);if(x.saved.some(z=>z.train.some(a=>a.k===k)))return x
  x.types.splice(k,1);for(const t of[x.train,...x.saved.map(z=>z.train)])for(const a of t)if(a.k>k)a.k--;return x}
 
 /* ---------- Data og beregning (uændret fra 0.4) ---------- */
 const $=x=>document.getElementById(x),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),fmt=n=>n.toLocaleString('da-DK',{maximumFractionDigits:3}),fields=['Egenvægt (t)','Længde (m)','G (t)','P (t)','R (t)','Reference (%)','Maks. km/t'],modes=['G','P','R'],states=['Aktiv','Bogie 1 ude','Bogie 2 ude','Anden delvis','Helt udkoblet'],ok=x=>/^\d+([.,]\d+)?$/.test(String(x))&&Number.isFinite(num(x)),num=x=>Number(String(x).replace(',','.')),input=(label,id,v='')=>'<label>'+label+'<input inputmode="decimal" autocomplete="off" id="'+id+'" value="'+esc(v)+'"></label>',opts=(a,j)=>a.map((v,k)=>'<option value="'+k+'" '+(k==j?'selected':'')+'>'+esc(v)+'</option>').join(''),copyOf=x=>JSON.parse(JSON.stringify(x))
-let d={types:art.map(a=>({name:a.label,v:[]})),train:[],saved:[]},i=0,drag,reportText='',downloads=null,yes=null
-try{const x=JSON.parse(localStorage.getItem('togblik')||'null');if(valid(x))d=dropIC1(x)}catch{}
+let d={types:art.map(a=>({name:a.label,v:[]})),train:[],saved:[],cj:1},i=0,drag,reportText='',downloads=null,yes=null
+try{const x=JSON.parse(localStorage.getItem('togblik')||'null');if(valid(x))d=addCJ(dropIC1(x))}catch{}
 function persist(){try{localStorage.setItem('togblik',JSON.stringify(d));$('offline').textContent='Data gemmes kun i denne browser.'}catch{$('offline').textContent='Browseren gemmer ikke data. Tag en backup, før du lukker.'}}
 function valid(x){const str=s=>typeof s==='string',train=t=>Array.isArray(t)&&t.every(a=>a&&Number.isInteger(a.k)&&x.types[a.k]&&Number.isInteger(a.m)&&modes[a.m]&&Number.isInteger(a.s)&&states[a.s]&&[a.red,a.nr].every(str));return!!x&&Array.isArray(x.types)&&x.types.length>0&&x.types.every(h=>h&&str(h.name)&&Array.isArray(h.v)&&h.v.every(v=>v==null||str(v)))&&train(x.train)&&Array.isArray(x.saved)&&x.saved.every(z=>z&&str(z.name)&&train(z.train))}
 function catalog(){const q=$('search').value.toLowerCase();$('list').innerHTML=d.types.map((t,k)=>t.name.toLowerCase().includes(q)?'<button onclick="add('+k+')"><span class="name">'+esc(t.name)+'<i>＋</i></span>'+profile(t.name)+'</button>':'').join('')||'<p>Ingen typer passer til søgningen.</p>'}
@@ -305,11 +353,11 @@ async function copyText(btn,id){try{await navigator.clipboard.writeText(textOf(i
 async function saveFile(btn,id,filename,type){try{await downloads.save({filename,data:new Blob([textOf(id)],{type})});btn.textContent='Gemt'}catch{btn.textContent='Ikke gemt'}}
 function backup(){popup('Backup og gendannelse','<label>Dine data<textarea id="bak" rows="4" readonly>'+esc(JSON.stringify(d))+'</textarea></label><p></p>'+out('bak','Togblik.json','application/json')+'<p>En backup fra version 0.4 kan også gendannes her.</p><label>Vælg backupfil<input id="bakFile" type="file" accept=".json,application/json" onchange="restoreFile(this.files[0])"></label><p></p><label>… eller indsæt backupteksten<textarea id="bakIn" rows="3"></textarea></label><p id="err" class="warn" hidden></p><p><button onclick="restore($(\'bakIn\').value)">Gendan</button></p>')}
 async function restoreFile(f){if(f)restore(await f.text())}
-function restore(text){let x;try{x=JSON.parse(text)}catch{}if(!valid(x)){$('err').hidden=false;$('err').textContent='Det er ikke en gyldig Togblik-backup.';return}ask('Erstat alle data?','Typer, tog og gemte oprangeringer i denne browser erstattes af backuppen.','Erstat',()=>{d=dropIC1(x);i=0;catalog();draw()})}
+function restore(text){let x;try{x=JSON.parse(text)}catch{}if(!valid(x)){$('err').hidden=false;$('err').textContent='Det er ikke en gyldig Togblik-backup.';return}ask('Erstat alle data?','Typer, tog og gemte oprangeringer i denne browser erstattes af backuppen.','Erstat',()=>{d=addCJ(dropIC1(x));i=0;catalog();draw()})}
 function home(){popup('Læg Togblik på hjemmeskærmen','<ol><li>Åbn siden i Safari på iPad’en.</li><li>Tryk på Del-knappen (firkanten med pil op).</li><li>Vælg <b>Føj til hjemmeskærm</b>.</li><li>Tryk <b>Tilføj</b>.</li></ol><p>Togblik ligger nu som en knap mellem dine apps. Data kan være adskilt mellem Safari og knappen, så brug altid den samme vej ind.</p>')}
-function credits(){popup('Om tegningerne','<p>Tegningerne er tegnet til appen ud fra de fotos, som version 0.4 brugte. De er typeeksempler i omtrent samme målestok. Talgo er vist som et udsnit på tre vogne.</p><p>Forlæg, alle fra Wikimedia Commons under <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Tegningerne deles under samme licens.</p>'+art.map(a=>'<p><b>'+a.label+'</b><br>'+a.by+' · <a href="'+C+encodeURIComponent(a.file.replaceAll(' ','_'))+'" target="_blank" rel="noopener noreferrer">'+a.file+'</a></p>').join(''))}
+function credits(){popup('Om tegningerne','<p>Tegningerne er tegnet til appen ud fra fotos. De er typeeksempler i omtrent samme målestok. Talgo er vist som et udsnit på tre vogne.</p><p>Forlæg, alle fra Wikimedia Commons og, hvor intet andet står, under <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Tegningerne deles under samme licens.</p>'+art.map(a=>'<p><b>'+a.label+'</b><br>'+a.by+(a.cc0?' (CC0)':'')+' · <a href="'+C+encodeURIComponent(a.file.replaceAll(' ','_'))+'" target="_blank" rel="noopener noreferrer">'+a.file+'</a></p>').join(''))}
 
-function start(s){if(s&&valid(s.d)){d=dropIC1(s.d);i=Math.min(s.i|0,Math.max(0,d.train.length-1))}catalog();draw()}
+function start(s){if(s&&valid(s.d)){d=addCJ(dropIC1(s.d));i=Math.min(s.i|0,Math.max(0,d.train.length-1))}catalog();draw()}
 const hot=window.claude?.hot
 hot?.snapshot?.(()=>({d,i}))
 if(hot?.ready)hot.ready(start);else start(hot?.data)
